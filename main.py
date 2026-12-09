@@ -1,10 +1,15 @@
 import math
 from datetime import date
+from typing import Any
 from storage import load_expenses, save_expenses, FILE_NAME
 from expenses import calculate_total_expenses, filter_expenses_by_category
 
+##
+# TODO: Refactor the code to use @dataclass for the Expense entity to improve code readability and maintainability.
+##
 
-def ask_for_amount(prompt):
+
+def ask_for_amount(prompt: str) -> float:
     """Prompts the user for a valid float amount."""
     while True:
         entry = input(prompt).strip().replace(",", ".")
@@ -21,7 +26,7 @@ def ask_for_amount(prompt):
             print("\nError: please enter a valid number.")
 
 
-def ask_for_non_empty_text(prompt):
+def ask_for_non_empty_text(prompt: str) -> str:
     """Prompts the user for input until a non-empty string is provided."""
     while True:
         user_input = input(prompt).strip()
@@ -30,7 +35,7 @@ def ask_for_non_empty_text(prompt):
         print("\nInput cannot be empty. Please try again.")
 
 
-def register_expense(expenses):
+def register_expense(expenses: list[dict[str, Any]]) -> None:
     """Registers a new expense by prompting the user for details."""
     description = ask_for_non_empty_text("Enter a brief description of the expense: ")
     amount = ask_for_amount("Enter the expense amount: ")
@@ -45,14 +50,14 @@ def register_expense(expenses):
     print("\nExpense registered successfully.")
 
 
-def truncate_text(text, max_length):
+def truncate_text(text: str, max_length: int) -> str:
     """Shortens text with '...' if it exceeds max_length."""
     if len(text) > max_length:
         return text[: max_length - 3] + "..."
     return text
 
 
-def show_table(expenses):
+def show_table(expenses: list[dict[str, Any]]) -> None:
     """Displays all registered expenses in a tabular format."""
     if not expenses:
         print("\nNo expenses registered yet.")
@@ -71,7 +76,7 @@ def show_table(expenses):
     print(f"\nTotal: {calculate_total_expenses(expenses):<10.2f}")
 
 
-def show_menu():
+def show_menu() -> None:
     """Prints the available options of the main menu."""
     print("\n" + "=" * 40)
     print("   PERSONAL EXPENSE MANAGER")
@@ -83,39 +88,41 @@ def show_menu():
     print("5. Exit")
 
 
-def delete_expense(expenses):
+def delete_expense(expenses: list[dict[str, Any]]) -> bool:
+    """Deletes an expense selected by the user. Returns True if deleted."""
     if not expenses:
         print("\nNo expenses registered yet.")
-        return
-    else:
-        show_table(expenses)
-        entry = input(
-            "Enter the number of the expense to delete (or press Enter to cancel): "
-        ).strip()
-        if not entry:
-            return
-        if not entry.isdigit():
-            print("Error: the number must be an integer.")
-            return
-        index = int(entry) - 1
-        if 0 <= index < len(expenses):
-            deleted_expense = expenses.pop(index)
-            save_expenses(expenses, FILE_NAME)
-            print(f"\nExpense '{deleted_expense['description']}' deleted successfully.")
-        else:
-            print(f"\nNo expense found with number {entry}.")
+        return False
+
+    show_table(expenses)
+    entry = input(
+        "Enter the number of the expense to delete (or press Enter to cancel): "
+    ).strip()
+    if not entry:
+        return False
+    if not entry.isdigit():
+        print("Error: the number must be an integer.")
+        return False
+
+    index = int(entry) - 1
+    if 0 <= index < len(expenses):
+        deleted_expense = expenses.pop(index)
+        print(f"\nExpense '{deleted_expense['description']}' deleted successfully.")
+        return True
+
+    print(f"\nNo expense found with number {entry}.")
+    return False
 
 
-try:
+def main() -> None:
+    """Main function to run the expense management application."""
 
-    def main():
-        """Main function to run the expense management application."""
+    expenses = load_expenses(FILE_NAME)
 
-        expenses = load_expenses(FILE_NAME)
-
+    try:
         while True:
             show_menu()
-            option_selected = input("Select an option (1-5): ").strip()
+            option_selected = input("\nSelect an option (1-5): ").strip()
             if option_selected == "1":
                 register_expense(expenses)
                 save_expenses(expenses, FILE_NAME)
@@ -125,24 +132,25 @@ try:
                 if not expenses:
                     print("\nNo expenses registered yet.")
                     continue
+
+                category = ask_for_non_empty_text("Enter the category to filter by: ")
+                filtered_expenses = filter_expenses_by_category(expenses, category)
+                if not filtered_expenses:
+                    print(f"\nNo expenses found for category '{category}'.")
                 else:
-                    category = ask_for_non_empty_text(
-                        "Enter the category to filter by: "
-                    )
-                    filtered_expenses = filter_expenses_by_category(expenses, category)
-                    if not filtered_expenses:
-                        print(f"\nNo expenses found for category '{category}'.")
-                    else:
-                        show_table(filtered_expenses)
+                    show_table(filtered_expenses)
             elif option_selected == "4":
-                delete_expense(expenses)
+                if delete_expense(expenses):
+                    save_expenses(expenses, FILE_NAME)
             elif option_selected == "5":
                 print("Exiting the program. Goodbye!")
                 break
             else:
                 print("Invalid option. Please select a valid option (1-5).")
-except KeyboardInterrupt, EOFError:
-    print("\nExiting the program. Goodbye!")
+
+    except (KeyboardInterrupt, EOFError):
+        print("\nExiting the program. Goodbye!")
+
 
 if __name__ == "__main__":
     main()
